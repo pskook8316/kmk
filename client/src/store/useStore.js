@@ -85,12 +85,12 @@ export const useStore = create((set, get) => ({
       ],
     })),
 
-  // 기존 문서 분석으로 추출된 작업단계+유해요인 후보를 표에 추가/제거 (중복 방지)
-  addRaCandidateRow: ({ processStep, hazardFactor }) =>
+  // 기존 문서 분석으로 추출된 작업단계+유해요인(+안전작업대책) 후보를 표에 추가/제거 (중복 방지)
+  addRaCandidateRow: ({ processStep, hazardFactor, countermeasureDesc }) =>
     set((state) => {
       const exists = state.raItems.some((i) => i.processStep === processStep && i.hazardFactor === hazardFactor);
       if (exists) return state;
-      return { raItems: [...state.raItems, { ...newRaItem(), processStep, hazardFactor }] };
+      return { raItems: [...state.raItems, { ...newRaItem(), processStep, hazardFactor, countermeasureDesc: countermeasureDesc || '' }] };
     }),
 
   removeRaCandidateRow: ({ processStep, hazardFactor }) =>
@@ -103,7 +103,7 @@ export const useStore = create((set, get) => ({
       const existingKeys = new Set(state.raItems.map((i) => `${i.processStep}|||${i.hazardFactor}`));
       const newRows = candidates
         .filter((c) => !existingKeys.has(`${c.processStep}|||${c.hazardFactor}`))
-        .map((c) => ({ ...newRaItem(), processStep: c.processStep, hazardFactor: c.hazardFactor }));
+        .map((c) => ({ ...newRaItem(), processStep: c.processStep, hazardFactor: c.hazardFactor, countermeasureDesc: c.countermeasureDesc || '' }));
       const isDefaultEmptyRow = state.raItems.length === 1 && !state.raItems[0].processStep?.trim() && !state.raItems[0].hazardFactor?.trim();
       return { raItems: isDefaultEmptyRow ? newRows : [...state.raItems, ...newRows] };
     }),

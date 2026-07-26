@@ -37,9 +37,10 @@ export default function RaCandidatesPanel() {
 
   return (
     <div className="card">
-      <h3>📑 기존 문서에서 자동 추출된 작업단계 · 유해요인 ({allCandidates.length}건 중 {addedCount}건 반영)</h3>
+      <h3>📑 기존 문서에서 자동 추출된 작업단계 · 유해요인 · 안전작업대책 ({allCandidates.length}건 중 {addedCount}건 반영)</h3>
       <p className="step-desc" style={{ margin: '0 0 10px' }}>
-        업로드한 문서를 분석해 찾아낸 작업단계와 유해요인입니다. 작업단계를 선택해 관련 항목만 보고, 표에 추가하거나 뺄 수 있습니다.
+        업로드한 문서를 분석해 찾아낸 작업단계·유해요인·안전작업대책입니다. 작업단계를 선택해 관련 항목만 보고, 표에 추가하거나 뺄 수 있습니다.
+        안전작업대책이 문서에서 함께 발견된 경우 자동으로 채워집니다.
       </p>
 
       <div className="field" style={{ maxWidth: 320, marginBottom: 12 }}>
@@ -56,8 +57,15 @@ export default function RaCandidatesPanel() {
         {visible.map((c, i) => {
           const added = isAdded(c);
           return (
-            <div key={i} className={`gap-item ${added ? 'covered' : 'missing'}`}>
-              <span><strong>{c.processStep}</strong> — {c.hazardFactor}</span>
+            <div key={i} className={`gap-item ${added ? 'covered' : 'missing'}`} style={{ alignItems: 'flex-start' }}>
+              <span>
+                <strong>{c.processStep}</strong> — {c.hazardFactor}
+                {c.countermeasureDesc && (
+                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 3 }}>
+                    ↳ 대책: {c.countermeasureDesc}
+                  </div>
+                )}
+              </span>
               <button className="btn sm" onClick={() => (added ? removeRaCandidateRow(c) : addRaCandidateRow(c))}>
                 {added ? '표에서 제거' : '표에 추가'}
               </button>
