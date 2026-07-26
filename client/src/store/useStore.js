@@ -28,9 +28,6 @@ export const useStore = create((set, get) => ({
   },
   raItems: [newRaItem()],
 
-  activeStep: 1,
-  setActiveStep: (n) => set({ activeStep: n }),
-
   addDocument: (doc) =>
     set((state) => ({
       documents: [...state.documents, doc],
