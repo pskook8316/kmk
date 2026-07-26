@@ -34,8 +34,8 @@ function addHeaderBanner(slide, docCode, workName) {
   slide.addText(titleRuns, { x: TABLE_X + 0.2, y: 0.3, w: TABLE_W - 0.4, h: 0.65, valign: 'middle', fontFace: FONT });
 }
 
-function addSectionLabel(slide, number, text, y) {
-  slide.addText(`${number}. ${text}`, {
+function addSectionLabel(slide, text, y) {
+  slide.addText(`○  ${text}`, {
     x: TABLE_X, y, w: TABLE_W, h: 0.32, fontSize: 13, bold: true, color: NAVY, fontFace: FONT,
   });
 }
@@ -200,7 +200,7 @@ export async function buildPptx(meta, items, includeMetaKeys = null) {
   if (pages.length === 0) {
     const slide = pptx.addSlide();
     addHeaderBanner(slide, meta.docCode, meta.workName);
-    addSectionLabel(slide, 1, '작업위험성평가 : 작업안전분석 (JSA : Job Safety Analysis)', 1.1);
+    addSectionLabel(slide, '작업위험성평가 : 작업안전분석 (JSA : Job Safety Analysis)', 1.1);
     addMetaTable(slide, meta, 1.5, includeMetaKeys);
   } else {
     pages.forEach((pageGroups, pageIdx) => {
@@ -209,12 +209,12 @@ export async function buildPptx(meta, items, includeMetaKeys = null) {
 
       let y = 1.1;
       if (pageIdx === 0) {
-        addSectionLabel(slide, 1, '작업위험성평가 : 작업안전분석 (JSA : Job Safety Analysis)', y);
+        addSectionLabel(slide, '작업위험성평가 : 작업안전분석 (JSA : Job Safety Analysis)', y);
         y += 0.35;
         const metaHeight = addMetaTable(slide, meta, y, includeMetaKeys);
         y += metaHeight + 0.25;
       } else {
-        addSectionLabel(slide, 2, '작업 위험성 평가 (Risk Assessment)', y);
+        addSectionLabel(slide, '작업 위험성 평가 (Risk Assessment)', y);
         y += 0.4;
       }
 
