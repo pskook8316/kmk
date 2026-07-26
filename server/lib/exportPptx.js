@@ -1,4 +1,5 @@
 import pptxgen from 'pptxgenjs';
+import JSZip from 'jszip';
 import { calcRiskLevel, calcRiskGrade } from './riskCalc.js';
 
 const NAVY = '13315C';
@@ -32,8 +33,8 @@ function addHeaderBanner(slide, docCode, workName) {
   );
 }
 
-function addSectionLabel(slide, text, y) {
-  slide.addText(`○  ${text}`, {
+function addSectionLabel(slide, number, text, y) {
+  slide.addText(`${number}. ${text}`, {
     x: TABLE_X, y, w: TABLE_W, h: 0.32, fontSize: 13, bold: true, color: NAVY, fontFace: FONT,
   });
 }
@@ -198,7 +199,7 @@ export async function buildPptx(meta, items, includeMetaKeys = null) {
   if (pages.length === 0) {
     const slide = pptx.addSlide();
     addHeaderBanner(slide, meta.docCode, meta.workName);
-    addSectionLabel(slide, '작업위험성평가 : 작업안전분석 (JSA : Job Safety Analysis)', 1.1);
+    addSectionLabel(slide, 1, '작업위험성평가 : 작업안전분석 (JSA : Job Safety Analysis)', 1.1);
     addMetaTable(slide, meta, 1.5, includeMetaKeys);
   } else {
     pages.forEach((pageGroups, pageIdx) => {
@@ -207,12 +208,12 @@ export async function buildPptx(meta, items, includeMetaKeys = null) {
 
       let y = 1.1;
       if (pageIdx === 0) {
-        addSectionLabel(slide, '작업위험성평가 : 작업안전분석 (JSA : Job Safety Analysis)', y);
+        addSectionLabel(slide, 1, '작업위험성평가 : 작업안전분석 (JSA : Job Safety Analysis)', y);
         y += 0.35;
         const metaHeight = addMetaTable(slide, meta, y, includeMetaKeys);
         y += metaHeight + 0.25;
       } else {
-        addSectionLabel(slide, '작업 위험성 평가 (Risk Assessment)', y);
+        addSectionLabel(slide, 2, '작업 위험성 평가 (Risk Assessment)', y);
         y += 0.4;
       }
 
@@ -221,5 +222,27 @@ export async function buildPptx(meta, items, includeMetaKeys = null) {
     });
   }
 
-  return pptx.write({ outputType: 'nodebuffer' });
+  const rawBuffer = await pptx.write({ outputType: 'nodebuffer' });
+  return fixDanglingContentTypeOverrides(rawBuffer);
+}
+
+// pptxgenjs 3.12.0 has a bug: its [Content_Types].xml generator loops over every
+// *slide* to emit a "/ppt/slideMasters/slideMasterN.xml" Override (N = slide index+1),
+// but the library only ever writes a single slideMaster1.xml file. Any presentation
+// with 2+ slides ends up with dangling Content_Types overrides pointing at
+// slideMaster2.xml, slideMaster3.xml, etc. that don't exist in the package, which
+// makes PowerPoint flag the file as needing repair. Strip any Override whose
+// PartName doesn't correspond to an actual part in the zip before returning.
+async function fixDanglingContentTypeOverrides(buffer) {
+  const zip = await JSZip.loadAsync(buffer);
+  const path = '[Content_Types].xml';
+  const xml = await zip.file(path).async('string');
+  const existingParts = new Set(Object.keys(zip.files).map((p) => `/${p}`));
+
+  const fixed = xml.replace(/<Override PartName="([^"]+)"[^>]*\/>/g, (tag, partName) => (
+    existingParts.has(partName) ? tag : ''
+  ));
+
+  zip.file(path, fixed);
+  return zip.generateAsync({ type: 'nodebuffer' });
 }
