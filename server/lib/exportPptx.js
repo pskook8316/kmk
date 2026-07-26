@@ -223,26 +223,64 @@ export async function buildPptx(meta, items, includeMetaKeys = null) {
   }
 
   const rawBuffer = await pptx.write({ outputType: 'nodebuffer' });
-  return fixDanglingContentTypeOverrides(rawBuffer);
+  return sanitizePptx(rawBuffer);
 }
 
-// pptxgenjs 3.12.0 has a bug: its [Content_Types].xml generator loops over every
-// *slide* to emit a "/ppt/slideMasters/slideMasterN.xml" Override (N = slide index+1),
-// but the library only ever writes a single slideMaster1.xml file. Any presentation
-// with 2+ slides ends up with dangling Content_Types overrides pointing at
-// slideMaster2.xml, slideMaster3.xml, etc. that don't exist in the package, which
-// makes PowerPoint flag the file as needing repair. Strip any Override whose
-// PartName doesn't correspond to an actual part in the zip before returning.
-async function fixDanglingContentTypeOverrides(buffer) {
+// pptxgenjs 3.12.0 ships several packaging bugs that make PowerPoint flag the file as
+// needing repair (confirmed against our own output, and matches gitbrent/PptxGenJS#1449):
+//
+// 1. [Content_Types].xml registers a "/ppt/slideMasters/slideMasterN.xml" Override per
+//    *slide* (N = slide index+1) instead of per actual slide master file, but the
+//    library only ever writes a single slideMaster1.xml. Any presentation with 2+
+//    slides ends up with dangling overrides pointing at slideMaster2.xml, etc. that
+//    don't exist in the package.
+// 2. notesMaster1.xml is generated with 6 placeholder shapes that PowerPoint considers
+//    malformed (and strips during its own repair pass), and we never use presenter
+//    notes anyway -- simplest fix is to drop the whole notes subsystem (notesMaster +
+//    notesSlides + every reference to them) rather than patch the malformed XML.
+// 3. Empty ppt/charts/ and ppt/embeddings/ directories are created even when no chart
+//    or embedded object is used.
+//
+// This strips all three so the package only contains parts we actually use, and only
+// references parts that actually exist.
+async function sanitizePptx(buffer) {
   const zip = await JSZip.loadAsync(buffer);
-  const path = '[Content_Types].xml';
-  const xml = await zip.file(path).async('string');
-  const existingParts = new Set(Object.keys(zip.files).map((p) => `/${p}`));
 
-  const fixed = xml.replace(/<Override PartName="([^"]+)"[^>]*\/>/g, (tag, partName) => (
+  zip.remove('ppt/charts');
+  zip.remove('ppt/embeddings');
+  zip.remove('ppt/notesMasters');
+  zip.remove('ppt/notesSlides');
+
+  let presentationXml = await zip.file('ppt/presentation.xml').async('string');
+  presentationXml = presentationXml.replace(/<p:notesMasterIdLst>.*?<\/p:notesMasterIdLst>/s, '');
+  zip.file('ppt/presentation.xml', presentationXml);
+
+  let presRels = await zip.file('ppt/_rels/presentation.xml.rels').async('string');
+  presRels = presRels.replace(/<Relationship[^>]*Type="[^"]*\/notesMaster"[^>]*\/>/g, '');
+  zip.file('ppt/_rels/presentation.xml.rels', presRels);
+
+  const slideRelsPaths = Object.keys(zip.files).filter((p) => /^ppt\/slides\/_rels\/slide\d+\.xml\.rels$/.test(p));
+  for (const relsPath of slideRelsPaths) {
+    let xml = await zip.file(relsPath).async('string');
+    xml = xml.replace(/<Relationship[^>]*Type="[^"]*\/notesSlide"[^>]*\/>/g, '');
+    zip.file(relsPath, xml);
+  }
+
+  const path = '[Content_Types].xml';
+  let contentTypesXml = await zip.file(path).async('string');
+  contentTypesXml = contentTypesXml.replace(/<Override PartName="\/ppt\/notesMasters\/[^"]*"[^>]*\/>/g, '');
+  contentTypesXml = contentTypesXml.replace(/<Override PartName="\/ppt\/notesSlides\/[^"]*"[^>]*\/>/g, '');
+
+  // Generic safety net: after all removals, drop any remaining Override whose
+  // PartName doesn't correspond to an actual part left in the zip (catches bug #1
+  // above and any other dangling reference we haven't seen yet).
+  const existingParts = new Set(
+    Object.keys(zip.files).filter((p) => !zip.files[p].dir).map((p) => `/${p}`)
+  );
+  contentTypesXml = contentTypesXml.replace(/<Override PartName="([^"]+)"[^>]*\/>/g, (tag, partName) => (
     existingParts.has(partName) ? tag : ''
   ));
+  zip.file(path, contentTypesXml);
 
-  zip.file(path, fixed);
   return zip.generateAsync({ type: 'nodebuffer' });
 }
