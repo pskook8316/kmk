@@ -36,11 +36,11 @@ export async function checkSopMapping(items) {
   return res.json();
 }
 
-export async function exportFile(format, meta, items) {
+export async function exportFile(format, meta, items, includeMetaKeys = null) {
   const res = await fetch(`${BASE}/export/${format}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ meta, items }),
+    body: JSON.stringify({ meta, items, includeMetaKeys }),
   });
   await handle(res);
   const blob = await res.blob();

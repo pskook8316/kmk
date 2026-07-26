@@ -3,7 +3,7 @@ import { useStore } from '../../store/useStore.js';
 import { exportFile } from '../../api/client.js';
 
 const FORMATS = [
-  { id: 'pptx', emoji: '📊', name: 'PowerPoint', desc: '표지 + 요약 + 상세 위험성평가 슬라이드' },
+  { id: 'pptx', emoji: '📊', name: 'PowerPoint', desc: 'JSA 양식(문서정보표 + 작업단계별 위험성평가표) 슬라이드' },
   { id: 'docx', emoji: '📄', name: 'Word', desc: '작업표준 위험성평가서 표 문서' },
   { id: 'xlsx', emoji: '📈', name: 'Excel', desc: '색상 등급이 표시된 평가표' },
 ];
@@ -11,15 +11,19 @@ const FORMATS = [
 export default function ExportPanel() {
   const meta = useStore((s) => s.meta);
   const raItems = useStore((s) => s.raItems);
+  const gapAnalysis = useStore((s) => s.gapAnalysis);
   const setActiveStep = useStore((s) => s.setActiveStep);
   const [format, setFormat] = useState('xlsx');
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState(null);
 
+  // 갭 분석을 실행했다면, 기존 문서 어디에도 없던 문서정보 항목은 PPT에서 제외한다.
+  const includeMetaKeys = gapAnalysis ? gapAnalysis.finalMetaFieldKeys : null;
+
   async function handleExport() {
     setBusy(true);
     try {
-      await exportFile(format, meta, raItems);
+      await exportFile(format, meta, raItems, includeMetaKeys);
       setToast(`${FORMATS.find((f) => f.id === format).name} 파일이 저장되었습니다.`);
     } catch (err) {
       setToast(`저장 실패: ${err.message}`);
@@ -45,6 +49,19 @@ export default function ExportPanel() {
               <tr><th>부서 / 작성자</th><td>{meta.department || '-'} / {meta.writer || '-'}</td></tr>
               <tr><th>작성일</th><td>{meta.writeDate}</td></tr>
               <tr><th>평가 항목 수</th><td>{raItems.length}건{incomplete > 0 && <span style={{ color: 'var(--danger)', marginLeft: 8 }}>({incomplete}건 입력 미완료)</span>}</td></tr>
+              {gapAnalysis && (
+                <tr>
+                  <th>PPT 문서정보 항목</th>
+                  <td>
+                    {includeMetaKeys.length}개 포함
+                    {gapAnalysis.droppedMetaFields.length > 0 && (
+                      <span style={{ color: 'var(--text-muted)', marginLeft: 8 }}>
+                        (기존 문서에 근거가 없어 제외됨: {gapAnalysis.droppedMetaFields.join(', ')})
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

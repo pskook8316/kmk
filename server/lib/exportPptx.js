@@ -38,37 +38,60 @@ function addSectionLabel(slide, text, y) {
   });
 }
 
-function addMetaTable(slide, meta, y) {
+// 3열(라벨,값) 페어로 묶이는 필드. 이 순서가 문서정보표의 배치 순서가 된다.
+const META_PAIR_FIELDS = [
+  { key: 'department', label: '부서명' },
+  { key: 'workName', label: '평가대상 공정명' },
+  { key: 'writer', label: '작성자\n(리더 및 팀원)' },
+  { key: 'writeDate', label: '작성일자' },
+  { key: 'workContent', label: '작업 내용' },
+  { key: 'reviewer', label: '승인자' },
+  { key: 'reviewDate', label: '검토일자' },
+  { key: 'workLocation', label: '작업 장소' },
+  { key: 'confirmer', label: '이행상태\n확인자' },
+];
+// 전체 폭(라벨+값)을 쓰는 필드
+const META_FULL_WIDTH_FIELDS = [
+  { key: 'requiredPpe', label: '필요 보호구' },
+  { key: 'requiredEquip', label: '필요 장비 / 공구' },
+];
+
+// includeKeys가 null이면 전체 필드 표시, 배열이면 그 키에 해당하는 필드만 표시
+// (갭 분석 결과 기존 문서 어디에도 없는 필드는 최종 문서에서 제외됨)
+function addMetaTable(slide, meta, y, includeKeys) {
   const labelOpt = { bold: true, fill: { color: HEADER_GRAY }, align: 'center', valign: 'middle', fontSize: 10.5, fontFace: FONT, border: CELL_BORDER };
   const valueOpt = { align: 'left', valign: 'middle', fontSize: 10.5, fontFace: FONT, border: CELL_BORDER };
 
-  const rows = [
-    [
-      { text: '부서명', options: labelOpt }, { text: meta.department || '', options: valueOpt },
-      { text: '평가대상 공정명', options: labelOpt }, { text: meta.workName || '', options: valueOpt },
-      { text: '작성자\n(리더 및 팀원)', options: labelOpt }, { text: meta.writer || '', options: valueOpt },
-    ],
-    [
-      { text: '작성일자', options: labelOpt }, { text: meta.writeDate || '', options: valueOpt },
-      { text: '작업 내용', options: labelOpt }, { text: meta.workContent || '', options: valueOpt },
-      { text: '승인자', options: labelOpt }, { text: meta.reviewer || '', options: valueOpt },
-    ],
-    [
-      { text: '검토일자', options: labelOpt }, { text: meta.reviewDate || '', options: valueOpt },
-      { text: '작업 장소', options: labelOpt }, { text: meta.workLocation || '', options: valueOpt },
-      { text: '이행상태\n확인자', options: labelOpt }, { text: meta.confirmer || '', options: valueOpt },
-    ],
-    [
-      { text: '필요 보호구', options: labelOpt },
-      { text: meta.requiredPpe || '', options: { ...valueOpt, colspan: 5 } },
-    ],
-    [
-      { text: '필요 장비 / 공구', options: labelOpt },
-      { text: meta.requiredEquip || '', options: { ...valueOpt, colspan: 5 } },
-    ],
-  ];
+  const isIncluded = (key) => !includeKeys || includeKeys.includes(key);
+  const pairFields = META_PAIR_FIELDS.filter((f) => isIncluded(f.key));
+  const fullWidthFields = META_FULL_WIDTH_FIELDS.filter((f) => isIncluded(f.key));
 
-  const rowH = [0.4, 0.35, 0.4, 0.32, 0.32];
+  const rows = [];
+  for (let i = 0; i < pairFields.length; i += 3) {
+    const chunk = pairFields.slice(i, i + 3);
+    const row = [];
+    let usedCols = 0;
+    chunk.forEach((field, idx) => {
+      row.push({ text: field.label, options: labelOpt });
+      usedCols += 1;
+      const isLast = idx === chunk.length - 1;
+      // last value cell in a short (partial) row absorbs the remaining columns so the row still totals 6
+      const span = isLast ? Math.max(1, 6 - usedCols) : 1;
+      row.push({ text: meta[field.key] || '', options: span > 1 ? { ...valueOpt, colspan: span } : valueOpt });
+      usedCols += span;
+    });
+    rows.push(row);
+  }
+  for (const field of fullWidthFields) {
+    rows.push([
+      { text: field.label, options: labelOpt },
+      { text: meta[field.key] || '', options: { ...valueOpt, colspan: 5 } },
+    ]);
+  }
+
+  if (rows.length === 0) return 0;
+
+  const rowH = rows.map((r) => (r.length <= 2 ? 0.32 : 0.4));
   slide.addTable(rows, { x: TABLE_X, y, w: TABLE_W, colW: META_COL_W, rowH, border: CELL_BORDER, autoPage: false });
   return rowH.reduce((a, b) => a + b, 0);
 }
@@ -164,7 +187,7 @@ function buildRiskRows(pageGroups) {
   return rows;
 }
 
-export async function buildPptx(meta, items) {
+export async function buildPptx(meta, items, includeMetaKeys = null) {
   const pptx = new pptxgen();
   pptx.defineLayout({ name: 'WIDE', width: 13.33, height: 7.5 });
   pptx.layout = 'WIDE';
@@ -176,7 +199,7 @@ export async function buildPptx(meta, items) {
     const slide = pptx.addSlide();
     addHeaderBanner(slide, meta.docCode, meta.workName);
     addSectionLabel(slide, '작업위험성평가 : 작업안전분석 (JSA : Job Safety Analysis)', 1.1);
-    addMetaTable(slide, meta, 1.5);
+    addMetaTable(slide, meta, 1.5, includeMetaKeys);
   } else {
     pages.forEach((pageGroups, pageIdx) => {
       const slide = pptx.addSlide();
@@ -186,7 +209,7 @@ export async function buildPptx(meta, items) {
       if (pageIdx === 0) {
         addSectionLabel(slide, '작업위험성평가 : 작업안전분석 (JSA : Job Safety Analysis)', y);
         y += 0.35;
-        const metaHeight = addMetaTable(slide, meta, y);
+        const metaHeight = addMetaTable(slide, meta, y, includeMetaKeys);
         y += metaHeight + 0.25;
       } else {
         addSectionLabel(slide, '작업 위험성 평가 (Risk Assessment)', y);

@@ -78,4 +78,13 @@ export const useStore = create((set, get) => ({
         ...labels.map((label) => ({ ...newRaItem(), hazardCategory: label })),
       ],
     })),
+
+  // 기존 문서에는 있었지만 새 양식(JSA 템플릿)에는 없던 항목을 신규 위험성평가 행으로 반영
+  addExtraItemsAsRows: (items) =>
+    set((state) => ({
+      raItems: [
+        ...state.raItems,
+        ...items.map((item) => ({ ...newRaItem(), hazardFactor: item.label })),
+      ],
+    })),
 }));

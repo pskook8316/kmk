@@ -37,8 +37,8 @@ router.post('/docx', async (req, res) => {
 
 router.post('/pptx', async (req, res) => {
   try {
-    const { meta = {}, items = [] } = req.body;
-    const buffer = await buildPptx(meta, items);
+    const { meta = {}, items = [], includeMetaKeys = null } = req.body;
+    const buffer = await buildPptx(meta, items, includeMetaKeys);
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
     res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(safeName(meta.workName))}.pptx"`);
     res.send(Buffer.from(buffer));

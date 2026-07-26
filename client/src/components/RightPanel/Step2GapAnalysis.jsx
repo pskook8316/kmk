@@ -7,6 +7,7 @@ export default function Step2GapAnalysis() {
   const gapAnalysis = useStore((s) => s.gapAnalysis);
   const setGapAnalysis = useStore((s) => s.setGapAnalysis);
   const addMissingHazardsAsRows = useStore((s) => s.addMissingHazardsAsRows);
+  const addExtraItemsAsRows = useStore((s) => s.addExtraItemsAsRows);
   const setActiveStep = useStore((s) => s.setActiveStep);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -24,12 +25,15 @@ export default function Step2GapAnalysis() {
     }
   }
 
+  const metaFields = gapAnalysis?.masterForm.filter((f) => f.group === 'meta') ?? [];
+  const tableFields = gapAnalysis?.masterForm.filter((f) => f.group === 'table') ?? [];
+
   return (
     <div className="step-content">
       <h1 className="step-title">Step 2. 갭 분석 및 마스터 폼 확정</h1>
       <p className="step-desc">
-        업로드된 문서들을 비교하여 <strong>무엇이 빠졌는지</strong>를 도출합니다.
-        법정 필수 항목과 유해·위험요인 카테고리가 모두 포함된 통합 표준 템플릿을 확정하세요.
+        업로드된 문서들을 새 문서(JSA) 양식과 비교합니다. <strong>새 양식에는 있지만 기존 문서 어디에도 없는 항목은 최종 문서에서 제외</strong>되고,
+        <strong> 기존 문서에는 있지만 새 양식에 없는 항목은 신규 항목으로 추가</strong>할 수 있습니다.
       </p>
 
       {documents.length === 0 ? (
@@ -46,18 +50,61 @@ export default function Step2GapAnalysis() {
           {gapAnalysis && (
             <>
               <div className="card">
-                <h3>법정 필수 항목 (마스터 폼) — {gapAnalysis.coveredRequiredFields.length}/{gapAnalysis.masterForm.length} 충족</h3>
+                <h3>
+                  📋 새 문서(JSA) 양식 — 문서정보 항목 확인
+                  {' '}— {metaFields.filter((f) => f.covered).length}/{metaFields.length}개 유지, {gapAnalysis.droppedMetaFields.length}개 제외
+                </h3>
                 <div className="gap-list">
-                  {gapAnalysis.masterForm.map((f) => (
+                  {metaFields.map((f) => (
                     <div key={f.key} className={`gap-item ${f.covered ? 'covered' : 'missing'}`}>
-                      <span>{f.covered ? '✓' : '✗'} {f.label}</span>
+                      <span>{f.covered ? '✓ 유지' : '✗ 제외'} — {f.label}</span>
                       <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                        {f.covered ? f.sources.join(', ') : '어느 문서에도 없음'}
+                        {f.covered ? f.sources.join(', ') : '기존 문서 어디에도 근거 없음 → 최종 문서에서 빠짐'}
                       </span>
                     </div>
                   ))}
                 </div>
               </div>
+
+              <div className="card">
+                <h3>🧾 위험성평가표 항목 (작업단계·유해요인·빈도·강도 등)</h3>
+                <p className="step-desc" style={{ margin: '0 0 10px' }}>
+                  아래 항목은 3단계 빈도×강도 평가법의 핵심 구조라 항상 최종 문서에 포함됩니다. 기존 문서 매칭 현황만 참고하세요.
+                </p>
+                <div className="chip-row">
+                  {tableFields.map((f) => (
+                    <span key={f.key} className={`chip ${f.covered ? 'on' : 'off'}`}>{f.covered ? '✓' : '·'} {f.label}</span>
+                  ))}
+                </div>
+              </div>
+
+              {gapAnalysis.extraItems.length > 0 && (
+                <div className="card">
+                  <h3>🆕 기존 문서에만 있던 추가 항목 ({gapAnalysis.extraItems.length}건)</h3>
+                  <p className="step-desc" style={{ margin: '0 0 10px' }}>
+                    새 양식에는 없지만 기존 문서에서 발견된 항목입니다. 신규 위험성평가 행으로 추가할 수 있습니다.
+                  </p>
+                  <div className="gap-list">
+                    {gapAnalysis.extraItems.map((item, i) => (
+                      <div key={i} className="gap-item missing">
+                        <span>{item.label}</span>
+                        <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{item.source}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="btn-row" style={{ justifyContent: 'flex-start' }}>
+                    <button
+                      className="btn"
+                      onClick={() => {
+                        addExtraItemsAsRows(gapAnalysis.extraItems);
+                        setActiveStep(3);
+                      }}
+                    >
+                      추가 {gapAnalysis.extraItems.length}건을 신규 작성 항목으로 추가 →
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div className="card">
                 <h3>유해·위험요인 카테고리 커버리지 — {gapAnalysis.coveredHazardCategories.length}/{gapAnalysis.hazardCoverage.length} 충족</h3>
