@@ -28,22 +28,63 @@ export default function Step4Countermeasures() {
 
       <div className="card">
         <h3>작업표준 위험성평가서 기본 정보</h3>
-        <div className="field-grid">
+        <div className="field-grid" style={{ gridTemplateColumns: '1fr 2fr' }}>
           <div className="field">
-            <label>작업명</label>
-            <input value={meta.workName} onChange={(e) => setMeta({ workName: e.target.value })} placeholder="예: OO설비 원료 투입 작업" />
+            <label>문서번호</label>
+            <input value={meta.docCode} onChange={(e) => setMeta({ docCode: e.target.value })} placeholder="예: DP-1001-101-012" />
           </div>
           <div className="field">
-            <label>부서</label>
+            <label>평가대상 공정명 (PPT 상단 제목)</label>
+            <input value={meta.workName} onChange={(e) => setMeta({ workName: e.target.value })} placeholder="예: 유해화학물질 입고·관리 작업" />
+          </div>
+        </div>
+
+        <div className="field-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)', marginTop: 12 }}>
+          <div className="field">
+            <label>부서명</label>
             <input value={meta.department} onChange={(e) => setMeta({ department: e.target.value })} placeholder="예: 생산1팀" />
           </div>
           <div className="field">
-            <label>작성자</label>
-            <input value={meta.writer} onChange={(e) => setMeta({ writer: e.target.value })} placeholder="예: 홍길동" />
+            <label>작업 내용</label>
+            <input value={meta.workContent} onChange={(e) => setMeta({ workContent: e.target.value })} placeholder="예: 염산 취급설비 조치 작업" />
           </div>
           <div className="field">
-            <label>작성일</label>
+            <label>작성자 (리더 및 팀원)</label>
+            <input value={meta.writer} onChange={(e) => setMeta({ writer: e.target.value })} placeholder="예: 홍길동" />
+          </div>
+
+          <div className="field">
+            <label>작성일자</label>
             <input type="date" value={meta.writeDate} onChange={(e) => setMeta({ writeDate: e.target.value })} />
+          </div>
+          <div className="field">
+            <label>작업 장소</label>
+            <input value={meta.workLocation} onChange={(e) => setMeta({ workLocation: e.target.value })} placeholder="예: 순수설비" />
+          </div>
+          <div className="field">
+            <label>승인자</label>
+            <input value={meta.reviewer} onChange={(e) => setMeta({ reviewer: e.target.value })} placeholder="예: 김안전" />
+          </div>
+
+          <div className="field">
+            <label>검토일자</label>
+            <input type="date" value={meta.reviewDate} onChange={(e) => setMeta({ reviewDate: e.target.value })} />
+          </div>
+          <div className="field" />
+          <div className="field">
+            <label>이행상태 확인자</label>
+            <input value={meta.confirmer} onChange={(e) => setMeta({ confirmer: e.target.value })} placeholder="예: 박현장" />
+          </div>
+        </div>
+
+        <div className="field-grid" style={{ gridTemplateColumns: '1fr', marginTop: 12, gap: 12 }}>
+          <div className="field">
+            <label>필요 보호구</label>
+            <input value={meta.requiredPpe} onChange={(e) => setMeta({ requiredPpe: e.target.value })} placeholder="예: 안전화, 안전모, 보안경, 안면보호구, 내화학 보호장갑, 방독마스크 등" />
+          </div>
+          <div className="field">
+            <label>필요 장비 / 공구</label>
+            <input value={meta.requiredEquip} onChange={(e) => setMeta({ requiredEquip: e.target.value })} placeholder="예: 무전기, 바디캠, 가스검지기 등" />
           </div>
         </div>
       </div>

@@ -13,10 +13,18 @@ export const useStore = create((set, get) => ({
 
   // Step 3/4: 신규 작성 위험성평가 데이터
   meta: {
+    docCode: '',
     workName: '',
     department: '',
     writer: '',
     writeDate: today,
+    workContent: '',
+    workLocation: '',
+    reviewDate: today,
+    reviewer: '',
+    confirmer: '',
+    requiredPpe: '',
+    requiredEquip: '',
   },
   raItems: [newRaItem()],
 
