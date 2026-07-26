@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: kmk-risk-assessment
+    runtime: node
+    plan: free
+    buildCommand: npm run install:all && npm run build --prefix client
+    startCommand: npm start --prefix server
+    envVars:
+      - key: NODE_ENV
+        value: production
