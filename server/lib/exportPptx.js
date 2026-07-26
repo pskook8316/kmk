@@ -24,13 +24,14 @@ function addHeaderBanner(slide, docCode, workName) {
     x: TABLE_X + TABLE_W - 2.9, y: 0.3, w: 2.9, h: 0.65,
     fill: { color: ACCENT_BLUE, transparency: 35 }, line: { type: 'none' },
   });
-  slide.addText(
-    [
-      { text: docCode ? `[${docCode}]  ` : '', options: { bold: true, color: 'FFFFFF', fontSize: 15 } },
-      { text: workName || '(작업명 미입력)', options: { bold: true, color: 'FFFFFF', fontSize: 15 } },
-    ],
-    { x: TABLE_X + 0.2, y: 0.3, w: TABLE_W - 0.4, h: 0.65, valign: 'middle', fontFace: FONT }
-  );
+  // NOTE: never include a run with empty text here -- pptxgenjs emits an orphaned
+  // duplicate <a:pPr> for empty-text runs in a multi-run array, which produces XML
+  // PowerPoint can't even parse (not just "needs repair" but "cannot read the file").
+  const titleRuns = [];
+  if (docCode) titleRuns.push({ text: `[${docCode}]  `, options: { bold: true, color: 'FFFFFF', fontSize: 15 } });
+  titleRuns.push({ text: workName || '(작업명 미입력)', options: { bold: true, color: 'FFFFFF', fontSize: 15 } });
+
+  slide.addText(titleRuns, { x: TABLE_X + 0.2, y: 0.3, w: TABLE_W - 0.4, h: 0.65, valign: 'middle', fontFace: FONT });
 }
 
 function addSectionLabel(slide, number, text, y) {
