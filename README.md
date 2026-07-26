@@ -27,9 +27,22 @@ npm run dev
 
 브라우저에서 http://localhost:5173 접속. (백엔드 API는 http://localhost:4000, Vite가 `/api`를 자동 프록시합니다.)
 
+## 배포 시 비밀번호 보호
+
+`NODE_ENV=production`으로 실행될 때만(즉 실제 배포 환경에서만) 전체 사이트가 HTTP 기본 인증(Basic Auth)으로 보호됩니다.
+로컬 개발(`npm run dev`)에서는 편의를 위해 인증이 걸리지 않습니다.
+
+- 기본값은 `admin` / `change-me-1234` 이며, 배포 시 **반드시 변경**해야 합니다.
+- Render Blueprint로 배포하면 `APP_USERNAME`, `APP_PASSWORD` 값을 입력하라는 화면이 뜹니다 (`render.yaml`에 `sync: false`로 지정되어 있어 저장소에는 비밀번호가 커밋되지 않습니다).
+- 로컬에서 프로덕션 모드를 테스트하려면 `server/.env.example`을 `server/.env`로 복사한 뒤 값을 채우고:
+  ```
+  cd server && NODE_ENV=production npm start
+  ```
+- 비밀번호를 모르는 사람은 링크에 접속해도 브라우저 로그인 창만 보이고 내용에 접근할 수 없습니다.
+
 ## 구조
 
-- `server/` — Express API. 문서 업로드·파싱(pdf-parse/mammoth/xlsx), 갭 분석, PPT/Word/Excel 생성(pptxgenjs/docx/exceljs)
+- `server/` — Express API. 문서 업로드·파싱(pdf-parse/mammoth/xlsx), 갭 분석, PPT/Word/Excel 생성(pptxgenjs/docx/exceljs), 배포 시 Basic Auth
 - `client/` — React(Vite) 대시보드 UI
 
 ## 참고

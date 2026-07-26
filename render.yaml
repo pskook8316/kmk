@@ -5,6 +5,11 @@ services:
     plan: free
     buildCommand: npm run install:all && npm run build --prefix client
     startCommand: npm start --prefix server
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
+      - key: APP_USERNAME
+        sync: false
+      - key: APP_PASSWORD
+        sync: false
