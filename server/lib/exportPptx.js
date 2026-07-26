@@ -24,14 +24,15 @@ function addHeaderBanner(slide, docCode, workName) {
     x: TABLE_X + TABLE_W - 2.9, y: 0.3, w: 2.9, h: 0.65,
     fill: { color: ACCENT_BLUE, transparency: 35 }, line: { type: 'none' },
   });
-  // NOTE: never include a run with empty text here -- pptxgenjs emits an orphaned
-  // duplicate <a:pPr> for empty-text runs in a multi-run array, which produces XML
-  // PowerPoint can't even parse (not just "needs repair" but "cannot read the file").
-  const titleRuns = [];
-  if (docCode) titleRuns.push({ text: `[${docCode}]  `, options: { bold: true, color: 'FFFFFF', fontSize: 15 } });
-  titleRuns.push({ text: workName || '(작업명 미입력)', options: { bold: true, color: 'FFFFFF', fontSize: 15 } });
-
-  slide.addText(titleRuns, { x: TABLE_X + 0.2, y: 0.3, w: TABLE_W - 0.4, h: 0.65, valign: 'middle', fontFace: FONT });
+  // NOTE: pptxgenjs emits one <a:pPr> per run when given a multi-run text array,
+  // which produces a paragraph with more than one <a:pPr> -- invalid OOXML. Since
+  // both parts share identical formatting anyway, use a single combined string
+  // (one run) instead of an array of runs.
+  const title = docCode ? `[${docCode}]  ${workName || '(작업명 미입력)'}` : (workName || '(작업명 미입력)');
+  slide.addText(title, {
+    x: TABLE_X + 0.2, y: 0.3, w: TABLE_W - 0.4, h: 0.65, valign: 'middle',
+    bold: true, color: 'FFFFFF', fontSize: 15, fontFace: FONT,
+  });
 }
 
 function addSectionLabel(slide, text, y) {
@@ -112,22 +113,40 @@ function groupByProcessStep(items) {
   return groups;
 }
 
-function paginateGroups(groups, firstMax, nextMax) {
+// Paginates by individual row, not whole group: when a group's rows don't all fit
+// on the current page, it splits mid-group and repeats the same 작업단계 label
+// (with its own rowspan) at the top of the continuation page -- matching the
+// reference document, where "2. 유해화학물질 유출시" appears once at the bottom of the
+// first (JSA) table with 1 row, then again at the top of the second (Risk
+// Assessment) table with its remaining rows.
+function paginateItemsByRows(groups, firstMax, nextMax) {
   const pages = [];
-  let current = [];
+  let currentPage = [];
   let currentRows = 0;
 
-  for (const group of groups) {
-    const max = pages.length === 0 ? firstMax : nextMax;
-    if (currentRows > 0 && currentRows + group.items.length > max) {
-      pages.push(current);
-      current = [];
-      currentRows = 0;
-    }
-    current.push(group);
-    currentRows += group.items.length;
+  function startNewPage() {
+    if (currentPage.length) pages.push(currentPage);
+    currentPage = [];
+    currentRows = 0;
   }
-  if (current.length) pages.push(current);
+
+  for (const group of groups) {
+    let remaining = group.items.slice();
+    while (remaining.length > 0) {
+      const effectiveBudget = pages.length === 0 ? firstMax : nextMax;
+      const spaceLeft = effectiveBudget - currentRows;
+      if (spaceLeft <= 0) {
+        startNewPage();
+        continue;
+      }
+      const take = Math.min(spaceLeft, remaining.length);
+      currentPage.push({ processStep: group.processStep, items: remaining.slice(0, take) });
+      currentRows += take;
+      remaining = remaining.slice(take);
+      if (remaining.length > 0) startNewPage();
+    }
+  }
+  if (currentPage.length) pages.push(currentPage);
   return pages;
 }
 
@@ -195,7 +214,7 @@ export async function buildPptx(meta, items, includeMetaKeys = null) {
   pptx.layout = 'WIDE';
 
   const groups = groupByProcessStep(items.filter((i) => i.processStep?.trim() || i.hazardFactor?.trim()));
-  const pages = paginateGroups(groups, FIRST_PAGE_ROW_BUDGET, NEXT_PAGE_ROW_BUDGET);
+  const pages = paginateItemsByRows(groups, FIRST_PAGE_ROW_BUDGET, NEXT_PAGE_ROW_BUDGET);
 
   if (pages.length === 0) {
     const slide = pptx.addSlide();
