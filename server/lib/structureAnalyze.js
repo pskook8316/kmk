@@ -1,4 +1,5 @@
 import { REQUIRED_FIELDS, HAZARD_CATEGORIES, RISK_ESTIMATION_METHODS } from './masterChecklist.js';
+import { extractRaCandidates } from './raExtract.js';
 
 function extractHeadings(text) {
   const lines = text
@@ -55,17 +56,19 @@ export function analyzeDocument({ text, tables, kind }, filename) {
   const cleanText = text.replace(/\s+/g, (m) => (m.includes('\n') ? '\n' : ' '));
   const requiredFields = detectRequiredFields(cleanText);
   const hazardCategories = detectHazardCategories(cleanText);
+  const headings = extractHeadings(text);
 
   return {
     filename,
     kind,
     charCount: text.length,
-    headings: extractHeadings(text),
+    headings,
     requiredFields,
     hazardCategories,
     riskEstimationMethod: detectRiskEstimationMethod(cleanText),
     detailLevel: detectDetailLevel(hazardCategories),
     tableCount: tables?.length || 0,
+    raCandidates: extractRaCandidates({ text, tables, headings }),
     excerpt: text.trim().slice(0, 800),
   };
 }

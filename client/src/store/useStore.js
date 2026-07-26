@@ -84,4 +84,27 @@ export const useStore = create((set, get) => ({
         ...items.map((item) => ({ ...newRaItem(), hazardFactor: item.label })),
       ],
     })),
+
+  // 기존 문서 분석으로 추출된 작업단계+유해요인 후보를 표에 추가/제거 (중복 방지)
+  addRaCandidateRow: ({ processStep, hazardFactor }) =>
+    set((state) => {
+      const exists = state.raItems.some((i) => i.processStep === processStep && i.hazardFactor === hazardFactor);
+      if (exists) return state;
+      return { raItems: [...state.raItems, { ...newRaItem(), processStep, hazardFactor }] };
+    }),
+
+  removeRaCandidateRow: ({ processStep, hazardFactor }) =>
+    set((state) => ({
+      raItems: state.raItems.filter((i) => !(i.processStep === processStep && i.hazardFactor === hazardFactor)),
+    })),
+
+  addAllRaCandidates: (candidates) =>
+    set((state) => {
+      const existingKeys = new Set(state.raItems.map((i) => `${i.processStep}|||${i.hazardFactor}`));
+      const newRows = candidates
+        .filter((c) => !existingKeys.has(`${c.processStep}|||${c.hazardFactor}`))
+        .map((c) => ({ ...newRaItem(), processStep: c.processStep, hazardFactor: c.hazardFactor }));
+      const isDefaultEmptyRow = state.raItems.length === 1 && !state.raItems[0].processStep?.trim() && !state.raItems[0].hazardFactor?.trim();
+      return { raItems: isDefaultEmptyRow ? newRows : [...state.raItems, ...newRows] };
+    }),
 }));

@@ -3,6 +3,7 @@ import { useStore } from '../../store/useStore.js';
 import { calcRiskLevel, calcRiskGrade } from '../../lib/riskCalc.js';
 import { checkSopMapping, exportFile } from '../../api/client.js';
 import RaTable from './RaTable.jsx';
+import RaCandidatesPanel from './RaCandidatesPanel.jsx';
 import DocumentPreview from './DocumentPreview.jsx';
 
 const FORMATS = [
@@ -137,6 +138,8 @@ export default function RightPanel() {
           <div className="stat-box"><div className="num" style={{ color: '#ff9500' }}>{before['중']} → {after['중']}</div><div className="label">중 건수 개선전→후</div></div>
           <div className="stat-box"><div className="num" style={{ color: '#34c759' }}>{before['하']} → {after['하']}</div><div className="label">하 건수 개선전→후</div></div>
         </div>
+
+        <RaCandidatesPanel />
 
         <div className="card">
           <h3>작업표준(SOP)-위험성평가(RA) 매핑 및 감소대책 · 잔류위험성 재평가</h3>
